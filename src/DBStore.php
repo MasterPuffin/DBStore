@@ -476,7 +476,8 @@ class DBStore {
 					break;
 				case 'object':
 				case 'array':
-					$params[] = serialize($value);
+					// Marked as serialized: SQL::iud() encodes every plain string (masterpuffin/sql >= 2.0)
+					$params[] = SQL::serialized($value);
 					$types .= 's';
 					break;
 				default:
@@ -580,6 +581,27 @@ class DBStore {
 	}
 
 	/**
+	 * Whether a property's stored value may be PHP-serialized: add() and edit() serialize arrays and objects (see
+	 * toColumns()), so only a property that can hold one is unserialized on load (untyped, `mixed`, `array`, `object`,
+	 * `iterable`, a class or a union with one of them). A property typed `string`, `int`, `float` or `bool` keeps the
+	 * stored value even if it looks serialized: with {@see DBStore::$storeRawStrings} a user could otherwise store
+	 * `O:8:"stdClass":0:{}` and get an object (PHP object injection), or `b:0;` and get false.
+	 */
+	private static function holdsSerialized(?\ReflectionType $type): bool {
+		if ($type === null) {
+			return true;
+		}
+		$types = $type instanceof \ReflectionUnionType ? $type->getTypes() : [$type];
+		foreach ($types as $t) {
+			// Intersection types (in a DNF union) are classes
+			if (!$t instanceof \ReflectionNamedType || !$t->isBuiltin() || in_array($t->getName(), ['array', 'object', 'mixed', 'iterable'], true)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
 	 * The related object for a loaded id: a lazy DBStore model if possible (see {@see DBStore::lazy()}),
 	 * otherwise `new $class($value)` as before (other classes, or a value that is no integer, e.g. a public id).
 	 */
@@ -653,8 +675,8 @@ class DBStore {
 						$this->$propertyName = self::reference($propertyClassname, $value);
 					}
 				} else {
-					// Fallback to primitive value or deserialization
-					$this->$propertyName = SQL::is_serialized($value) ? unserialize($value) : $value;
+					// Fallback to primitive value or deserialization (only where add()/edit() serialize, see holdsSerialized())
+					$this->$propertyName = self::holdsSerialized($type) && SQL::is_serialized($value) ? unserialize($value) : $value;
 				}
 			}
 		}

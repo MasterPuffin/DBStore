@@ -1,7 +1,7 @@
 {
   "name": "masterpuffin/dbstore",
   "description": "DBStore",
-  "version": "4.0.1",
+  "version": "5.0.0",
   "type": "library",
   "license": "MIT",
   "autoload": {
@@ -17,7 +17,7 @@
   ],
   "minimum-stability": "stable",
   "require": {
-    "masterpuffin/sql": "*",
+    "masterpuffin/sql": "^2.0",
     "php": ">=8.4",
     "ext-mysqli": "*"
   }
