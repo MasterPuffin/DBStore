@@ -442,7 +442,8 @@ class DBStore {
 
 	/**
 	 * Converts property values into what is written to the database: foreign keys become `<name>_id` with the id
-	 * of the referenced object, enums their value, other objects and arrays are serialized.
+	 * of the referenced object, other related records (objects with an `id`) their id, enums their value, other objects
+	 * and arrays are serialized.
 	 *
 	 * @param array<string, mixed> $values Property name => value.
 	 *
@@ -695,13 +696,16 @@ class DBStore {
 	}
 
 
+	/**
+	 * How a value is written: `class` for a related record (an object with an `id`, stored as its id, also without
+	 * #[ForeignKey]), `enum`, `object` for any other object (serialized, e.g. a value object), else its gettype().
+	 */
 	private static function _getType($value): string {
 		if (is_object($value)) {
-			$reflectionClass = new ReflectionClass($value);
-			if ($reflectionClass->isEnum()) {
+			if ((new ReflectionClass($value))->isEnum()) {
 				return 'enum';
 			}
-			return 'class';
+			return property_exists($value, 'id') ? 'class' : 'object';
 		}
 		return gettype($value);
 	}
